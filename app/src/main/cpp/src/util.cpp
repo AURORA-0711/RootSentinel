@@ -190,6 +190,23 @@ std::vector<std::string> readLines(const std::string& path, size_t maxLines) {
     return out;
 }
 
+// ---------------------------------------------------------------- maps 双视角
+// v2.23.1：同一份 maps 经 raw syscall 与 libc 两条通道各读一遍再
+// 比对（归一化与差异判定在 maps_view.cpp 的纯函数里）。readFile3
+// 对 /proc 这类动态节点只比可见性、不比内容，所以这里直接用两个
+// 底层实现拿原文 —— maps 的内容比对必须先归一化（丢地址/行序），
+// 不能用 readFile3 的逐字节口径。
+MapsDiff readMapsDiff(const std::string& path, size_t maxBytes) {
+    const size_t cap = (maxBytes == 0) ? (4u << 20) : maxBytes;
+    bool okRaw = false, okLibc = false;
+    const std::string rawText = readRawImpl(path, cap, &okRaw);
+    const std::string libcText = readLibcImpl(path, cap, &okLibc);
+    MapsDiff d = diffMapsTexts(rawText, libcText);
+    d.okRaw = okRaw;     // 覆盖纯函数里预置的 true
+    d.okLibc = okLibc;
+    return d;
+}
+
 // ---------------------------------------------------------------- 存在性
 bool fileExistsRaw(const std::string& path) {
     sys::statx_buf sx{};

@@ -3,6 +3,7 @@
 #define RS_UTIL_H
 
 #include <cstdint>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -45,6 +46,44 @@ Read3 readFile3(const std::string& path, size_t maxBytes = (1u << 20));
 
 std::string readFile(const std::string& path, size_t maxBytes = (1u << 20));
 std::vector<std::string> readLines(const std::string& path, size_t maxLines = 20000);
+
+// ---------------------------------------------------------------- maps 双视角比对
+// v2.23.1：此前全仓 maps 只走一条 raw-syscall 通道（readRawImpl），
+// 十几个检查共用同一份数据、却被当作多项独立证据。这里把同一份
+// /proc/self/maps 再经 libc 通道读一遍，归一化成集合后比对：
+//   · 文件路径集（以 '/' 开头或 memfd: 的路径）
+//   · 可执行区键集（路径；匿名可执行记 "<anon>"）
+// 地址、偏移、inode、行序全部丢弃；线程栈不作材料（随线程生灭增减，
+// 是两次读取之间最常见的正常差异）。归一化与比对是纯函数
+// （maps_view.cpp，可主机单测）；读取在 util.cpp 的 readMapsDiff，
+// 复用 readFile3 的 raw / libc 两个实现。
+struct MapsViewData {
+    std::set<std::string> filePaths;
+    std::set<std::string> execKeys;
+    int    anonExec = 0;   // 匿名可执行条目数（路径为空、perms 含 x）
+    size_t entries  = 0;   // 成功解析的条目数
+};
+
+struct MapsDiff {
+    bool okRaw  = false;
+    bool okLibc = false;
+    MapsViewData raw;
+    MapsViewData libc;
+    std::vector<std::string> pathsOnlyRaw;
+    std::vector<std::string> pathsOnlyLibc;
+    std::vector<std::string> execOnlyRaw;
+    std::vector<std::string> execOnlyLibc;
+    /**
+     * 是否存在材料差异：文件路径 / 可执行键任一侧独有，或匿名
+     * 可执行条目计数差 ≥ 2（单段增减按瞬时噪声处理，口径同
+     * D.MINCORE 的 ≥3 阈值思路）。
+     */
+    bool material() const;
+};
+
+MapsViewData parseMapsView(const std::string& text);
+MapsDiff     diffMapsTexts(const std::string& rawText, const std::string& libcText);
+MapsDiff     readMapsDiff(const std::string& path, size_t maxBytes = (4u << 20));
 
 // ---------------------------------------------------------------- 存在性
 bool fileExistsRaw(const std::string& path);

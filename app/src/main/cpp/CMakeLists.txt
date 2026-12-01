@@ -12,6 +12,7 @@ add_library(rootsentinel SHARED
         src/str_obf.cpp
         src/json_builder.cpp
         src/util.cpp
+        src/maps_view.cpp
         src/check_artifacts.cpp
         src/check_props.cpp
         src/check_mount.cpp
@@ -107,7 +108,7 @@ else()
 endif()
 
 target_compile_definitions(rootsentinel PRIVATE
-        RS_VERSION="2.23.0"
+        RS_VERSION="2.23.1"
 )
 
 # 签名基线（v2.22.41 修复）：构建方通过 -DRS_SIGNER_SHA256=<64 位 hex>

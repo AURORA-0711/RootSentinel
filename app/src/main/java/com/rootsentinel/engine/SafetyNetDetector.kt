@@ -68,6 +68,11 @@ class SafetyNetDetector(private val context: Context) {
         vec.add("chainVerified=${r.chainVerified}")
         vec.add("cryptoTrusted=${r.cryptoTrusted}")
         vec.add("rootIsGoogle=${r.rootIsGoogle}")
+        // v2.23.1：吊销核对状态如实记录。revocationChecked=false
+        // 只说明这次没拿到状态表，不改变结论；revokedSerial 出现
+        // 则 cryptoTrusted 已因此不成立（见下方 why 分支）。
+        vec.add("revocationChecked=${r.revocationChecked}")
+        if (r.revokedSerial != null) vec.add("revokedSerial=${r.revokedSerial}")
         vec.add("bootFieldsFromTee=${r.bootFieldsFromTee}")
         if (r.error != null) vec.add("error=${r.error}")
 
@@ -94,6 +99,9 @@ class SafetyNetDetector(private val context: Context) {
                         "attestationChallenge 与本次请求不一致（证书被回放）"
                     r.chainVerified == false ->
                         "证书链签名校验失败（链被篡改或自签伪造）"
+                    r.revokedSerial != null ->
+                        "证书链中有证书已被吊销（serial=${r.revokedSerial}，" +
+                            "Google 官方状态表）"
                     r.challengeMatch == null && r.chainVerified == null ->
                         "无法校验 challenge 与证书链（结构异常）"
                     else -> "密码学前提不成立"

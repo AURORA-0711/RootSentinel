@@ -137,6 +137,17 @@ object KeyAttestation {
         val bootFieldsFromTee: Boolean = false,
         /** 链根证书的 SHA-256 指纹（小写 hex），根锚钉扎与排查用 */
         val rootCertSha256: String? = null,
+        /**
+         * v2.23.1：吊销状态是否成功核对（拿到新鲜的 Google 状态表
+         * 才为 true）。false = 未核对（离线/拉取失败），不改变结论，
+         * 只如实记录。
+         */
+        val revocationChecked: Boolean = false,
+        /**
+         * v2.23.1：链上被吊销证书的序列号（归一化 hex）。
+         * 非 null 时 cryptoTrusted 不成立，下游按 UNKNOWN 处理。
+         */
+        val revokedSerial: String? = null,
         val error: String? = null,
     ) {
         fun securityLevelName(): String = when (securityLevel) {
@@ -231,6 +242,16 @@ object KeyAttestation {
             // ---------- 6. 证书链验签 ----------
             val chainVerified = verifyChain(chain)
 
+            // ---------- 6b. 吊销状态（v2.23.1） ----------
+            // 按 Google 官方状态表逐张核对链上证书序列号。拿不到
+            // 状态表（离线 / 拉取失败 / 缓存过期）→ checked=false，
+            // 不改变结论、只如实记录；明确命中 REVOKED →
+            // cryptoTrusted 不成立，下游 G.ATTEST_CHAIN 按既有口径
+            // 落 UNKNOWN（吊销否定的是证明可信，不是 root 的正面
+            // 证据，不新增 HIT）。检查本身异常已在
+            // AttestationRevocation.check 内收敛，不会抛进 probe。
+            val revocation = AttestationRevocation.check(context, chain)
+
             // ---------- 7. 链根是否 Google ----------
             val rootIsGoogle = chain.isNotEmpty() && runCatching {
                 (chain.last() as? X509Certificate)
@@ -271,7 +292,8 @@ object KeyAttestation {
             val cryptoTrusted = hardwareBacked &&
                 challengeMatch == true &&
                 chainVerified == true &&
-                rootAnchored
+                rootAnchored &&
+                revocation.revokedSerial == null
 
             parsed.copy(
                 supported = true,
@@ -281,6 +303,8 @@ object KeyAttestation {
                 rootIsGoogle = rootIsGoogle,
                 cryptoTrusted = cryptoTrusted,
                 rootCertSha256 = rootCertSha256,
+                revocationChecked = revocation.checked,
+                revokedSerial = revocation.revokedSerial,
             )
         } catch (t: Throwable) {
             Result(error = "${t.javaClass.simpleName}: ${t.message}")
@@ -577,8 +601,11 @@ object KeyAttestation {
      *   · 链尾（自签根）用自己的公钥验自己的签名
      * 只要任一级失败就返回 false。
      *
-     * 注意：这里**不**校验证书有效期，也不做吊销检查 ——
-     * 设备时钟可能被改，吊销需要联网。这两项留作后续。
+     * 注意：吊销检查不在本函数里。自 v2.23.1 起吊销单独走
+     * AttestationRevocation（Google 官方状态表，见 probe 第 6b
+     * 步），不并入逐级验签：状态表要联网拉取，失败时按「未核对」
+     * 处理，不能让网络状态污染纯密码学结论。本函数只管链本身：
+     * 逐级验签 + 有效期 + CA/KeyUsage 路径校验（v2.22.42 起）。
      *
      * @return true = 全部验签通过；false = 任一级失败；null = 无法验证（链为空）
      */
@@ -632,6 +659,10 @@ object KeyAttestation {
         append("chainVerified=").append(r.chainVerified).append('\n')
         append("rootIsGoogle=").append(r.rootIsGoogle).append('\n')
         append("cryptoTrusted=").append(r.cryptoTrusted).append('\n')
+        append("revocationChecked=").append(r.revocationChecked).append('\n')
+        if (r.revokedSerial != null) {
+            append("revokedSerial=").append(r.revokedSerial).append('\n')
+        }
         if (r.verifiedBootHash != null) {
             append("bootHash=").append(hex(r.verifiedBootHash).take(16)).append("…")
         }

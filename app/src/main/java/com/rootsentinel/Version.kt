@@ -10,6 +10,6 @@ package com.rootsentinel
  * 同理由管线生成，两边永远一致。）
  */
 object RootSentinelVersion {
-    const val NAME = "2.23.0"
-    const val CODE = 22300
+    const val NAME = "2.23.1"
+    const val CODE = 22301
 }

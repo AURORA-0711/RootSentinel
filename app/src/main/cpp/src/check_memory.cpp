@@ -1,5 +1,6 @@
 // check_memory.cpp — D 内存与注入
-// 覆盖 v2 增强包【二.1】三视角、【二.2】mincore 主动探测、【二.3】安全内存扫描
+// 覆盖 v2 增强包【二.1】多视角（dl_iterate_phdr 对照 + maps 双通道
+// 比对 D.MAPS_XVIEW）、【二.2】mincore 主动探测、【二.3】安全内存扫描
 #include "rs_checks.h"
 
 #include <cstdio>
@@ -150,8 +151,75 @@ void checkMemory(ScanReport& r) {
         return;
     }
 
-    // ---------------------------------------------------------- 二.1 三视角
-    // 视角 1: maps   视角 2: dl_iterate_phdr   视角 3: map_files
+    // ---------------------------------------------------------- maps 双视角
+    // v2.23.1：此前全仓 maps 只走一条 raw-syscall 通道（util 的
+    // readRawImpl），十几个检查共用同一份数据、却被当作多项独立
+    // 证据（见 weekly-2026-12-01 核验）。这里把同一份 maps 再经
+    // libc 通道读一遍，归一化成集合比对（parseMapsView /
+    // diffMapsTexts 在 maps_view.cpp，纯函数可主机单测）：
+    // 两条通道看到的文件映射 / 可执行区不一致，说明至少一条通道
+    // 被过滤或 Hook —— 本项只判「视角是否一致」，maps 内容本身的
+    // 判定仍归 D.* 其余项。第二通道读不到 → UNKNOWN，不冒充 PASS，
+    // 也不单独凭「读不到」判 HIT。
+    {
+        const MapsDiff xd = readMapsDiff(RSs("/proc/self/maps"));
+        if (!xd.okRaw || !xd.okLibc || xd.raw.entries == 0 || xd.libc.entries == 0) {
+            Evidence e = makeUnknown(RSs("D.MAPS_XVIEW"), Category::MEMORY,
+                                     Severity::LOW,
+                                     RSs("maps 双视角比对不可用"));
+            e.addVector(RSs("views"),
+                        RSs("raw=") + (xd.okRaw ? std::to_string(xd.raw.entries)
+                                                : RSs("fail")) +
+                        RSs(",libc=") + (xd.okLibc ? std::to_string(xd.libc.entries)
+                                                   : RSs("fail")));
+            e.detail = RSs("两条读取通道至少一条失败，无法交叉验证 maps 的完整性");
+            r.add(std::move(e));
+        } else if (!xd.material()) {
+            Evidence e = makePass(RSs("D.MAPS_XVIEW"), Category::MEMORY,
+                                  RSs("maps 双视角一致（raw / libc）"));
+            e.addVector(RSs("views"),
+                        RSs("raw=") + std::to_string(xd.raw.entries) +
+                        RSs(",libc=") + std::to_string(xd.libc.entries) +
+                        RSs(",paths=") + std::to_string(xd.raw.filePaths.size()));
+            r.add(std::move(e));
+        } else {
+            Evidence e = makeHit(RSs("D.MAPS_XVIEW"), Category::MEMORY,
+                                 Severity::MEDIUM, Confidence::MEDIUM,
+                                 RSs("maps 双视角不一致（raw / libc）"));
+            e.addVector(RSs("views"),
+                        RSs("raw=") + std::to_string(xd.raw.entries) +
+                        RSs(",libc=") + std::to_string(xd.libc.entries));
+            e.addVector(RSs("paths_diff"),
+                        std::to_string(xd.pathsOnlyRaw.size()) + RSs("/") +
+                        std::to_string(xd.pathsOnlyLibc.size()));
+            e.addVector(RSs("exec_diff"),
+                        std::to_string(xd.execOnlyRaw.size()) + RSs("/") +
+                        std::to_string(xd.execOnlyLibc.size()));
+            e.addVector(RSs("anon_exec"),
+                        std::to_string(xd.raw.anonExec) + RSs("/") +
+                        std::to_string(xd.libc.anonExec));
+            for (size_t i = 0; i < xd.pathsOnlyRaw.size() && i < 3; ++i)
+                e.addVector(RSs("only_raw"), xd.pathsOnlyRaw[i]);
+            for (size_t i = 0; i < xd.pathsOnlyLibc.size() && i < 3; ++i)
+                e.addVector(RSs("only_libc"), xd.pathsOnlyLibc[i]);
+            for (size_t i = 0; i < xd.execOnlyRaw.size() && i < 3; ++i)
+                e.addVector(RSs("exec_only_raw"), xd.execOnlyRaw[i]);
+            for (size_t i = 0; i < xd.execOnlyLibc.size() && i < 3; ++i)
+                e.addVector(RSs("exec_only_libc"), xd.execOnlyLibc[i]);
+            e.detail = RSs("同一份 /proc/self/maps 经原始 syscall 与 libc 两条通道"
+                           "读到的文件映射 / 可执行区集合不一致 —— 至少一条通道被"
+                           "过滤或 Hook，maps 内容不可全信。本项只判视角一致性，"
+                           "具体映射的性质由 D.* 其余项判定");
+            e.fp_note = RSs("归一化已排除地址、行序与线程栈增减；两次读取之间恰好"
+                            "发生库加载/卸载仍可能产生少量差异");
+            r.add(std::move(e));
+        }
+    }
+
+    // ---------------------------------------------------------- 二.1 多视角
+    // 视角 1: maps（raw syscall）   视角 2: dl_iterate_phdr
+    // maps 本身的第二读通道（libc）在上面 D.MAPS_XVIEW 里比对；
+    // 旧注释宣称的「视角 3: map_files」从未实现，已随 v2.23.1 删除。
     PhdrCtx ctx;
     dl_iterate_phdr(phdrCb, &ctx);
 

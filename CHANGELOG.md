@@ -3,6 +3,16 @@
 更新说明从 2.22.82 起中英双语；2.22.81 及更早的条目已一并改写。
 Release notes are bilingual (Chinese / English) from 2.22.82 on; older entries have been rewritten to match.
 
+## 2.23.1 — 2026-12-01
+
+**小修：maps 读第二遍对账，硬件证明开始查吊销。**
+**Patch release: process maps get a second, independent read to cross-check against, and key attestation now checks revocation.**
+
+- maps 加了第二条读取通道。以前全应用只有一条原始 syscall 通道读 /proc/self/maps，十几项内存检测共用同一份数据，却在评分里被当作十几份独立证据——通道本身被过滤或 Hook，所有人一起瞎。这版把同一份 maps 再经 libc 通道读一遍，两边归一化成集合（文件路径、可执行区，地址和行序不算数）逐项对账，新增 D.MAPS_XVIEW 一项：两边一致才 PASS，对不上就是至少一条通道在撒谎；第二通道读不到则老实记 UNKNOWN，不冒充通过。顺手删掉了内存检测里一句挂了很久的注释——它宣称有个 map_files 视角在参与比对，其实从来没实现过。
+  Process maps gained a second read channel. The whole app used to read /proc/self/maps through a single raw-syscall path, and a dozen memory checks shared that one copy while scoring treated them as a dozen independent witnesses — filter or hook the channel and every check goes blind together. The same maps file is now also read through libc, both copies are normalized into sets (mapped file paths and executable regions; addresses and line order don't count) and compared entry by entry as a new check, D.MAPS_XVIEW: the views agree or at least one channel is lying. If the second channel can't read at all, the check records UNKNOWN instead of dressing up as a pass. This also removes a long-stale comment in the memory checks that claimed a map_files view took part in the comparison — it was never implemented.
+- 硬件证明开始查吊销。Key Attestation 以前验链、验 challenge、验根证书，就是不查吊销——一张已被 Google 吊销的证书（比如泄露出去的 keybox）只要链还完整，照样能过。这版按 Google 官方的证明状态表逐张核对链上证书的序列号：明确被标 REVOKED 的，证明直接不可信，按原有口径落 UNKNOWN，不另设一条「吊销命中」。状态表在本地缓存一周，过期才联网拉；拉不到就记一项「本次未核对」，结论照旧——网络状态不配给密码学结论投票。
+  Key attestation now checks revocation. It verified the chain, the challenge, and the root anchor, but never revocation — a certificate Google had already revoked (a leaked keybox, say) still passed as long as its chain was intact. The chain's serial numbers are now checked against Google's official attestation status list: a certificate positively listed as REVOKED makes the attestation untrusted and lands in the existing UNKNOWN path, with no separate "revocation hit" invented for it. The status list is cached on-device for a week and only refetched when stale; if it can't be fetched, the report simply records that revocation was not checked this time and the verdict stands — network weather doesn't get a vote on a cryptographic conclusion.
+
 ## 2.23.0 — 2026-11-19
 
 **大版本：上报换上每设备签名身份，同源证据折减转正，.so 导出符号收敛。**
