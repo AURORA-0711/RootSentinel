@@ -6,7 +6,7 @@
   "component": {
    "type": "application",
    "name": "RootSentinel",
-   "version": "2.23.0"
+   "version": "2.23.1"
   },
   "properties": [
    {

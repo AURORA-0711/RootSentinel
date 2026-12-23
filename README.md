@@ -4,7 +4,7 @@ Android Root 环境检测器 —— Kotlin / Jetpack Compose UI + C++ NDK 检测
 
 在自有设备上被动检测 Root 痕迹、Hook/注入、系统完整性破坏与运行环境异常，输出四维评分与逐项证据。**检测全程只读**：不执行 `su`、不提权、不修改系统。唯一的网络行为是**诊断摘要上报**（v2.22.46 起）：首次启动会弹出声明、经你同意后，每次扫描把一份字段最小化的摘要（版本、机型、评分与逐项结论；不含设备指纹、标识、路径与包名清单）经加密发送到项目接收端；设置里可随时关闭。另有应用内更新检查（只读公开的 Release 信息）。
 
-当前版本：2.22.81**（见 [CHANGELOG](CHANGELOG.md)）
+当前版本见 [Releases](https://github.com/AURORA-0711/RootSentinel/releases) 与 [CHANGELOG](CHANGELOG.md)。
 
 ## 设计原则
 
