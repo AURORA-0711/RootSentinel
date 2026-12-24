@@ -254,6 +254,10 @@ object JsonExporter {
         // 维度归属也无从复核。
         o.put("state", e.effectiveState.name)
         o.put("dimension", com.rootsentinel.model.ScoringModel.dimensionOf(e).name)
+        // 来源组（native 内部协议字段 sg 解析而来）。之前导出时被丢弃，
+        // 导出报告无法复核 grouped 同源折减评分；空串 = 独立来源，
+        // 与 ScoringModel 的 solo:<id> 口径对应，故无条件导出。
+        o.put("sourceGroup", e.sourceGroup)
         o.put("heuristic", e.heuristic)
         o.put("title", e.title)
         if (e.detail.isNotEmpty()) o.put("detail", e.detail)
