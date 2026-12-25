@@ -593,19 +593,6 @@ fun SettingPagerMiuix(
                             onClick = rsActions.onOpenDevice
                         )
                         ArrowPreference(
-                            title = "切换到管理器",
-                            summary = "打开 vivo 版 KernelSU 管理器，未装时自动安装内置副本",
-                            startAction = {
-                                Icon(
-                                    Icons.Rounded.AdminPanelSettings,
-                                    modifier = Modifier.padding(end = 6.dp),
-                                    contentDescription = "切换到管理器",
-                                    tint = colorScheme.onBackground
-                                )
-                            },
-                            onClick = rsActions.onSwitchToManager
-                        )
-                        ArrowPreference(
                             title = "重置设备身份",
                             summary = rsPrivacy.identitySummary + "；重置后以新身份登记，旧上报不再关联",
                             startAction = {

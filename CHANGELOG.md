@@ -3,6 +3,16 @@
 更新说明从 2.22.82 起中英双语；2.22.81 及更早的条目已一并改写。
 Release notes are bilingual (Chinese / English) from 2.22.82 on; older entries have been rewritten to match.
 
+## 2.24.0 — 2026-12-25
+
+**去掉内置管理器，专心做检测。**
+**The bundled manager is gone; RootSentinel is a detector, full stop.**
+
+- 安装包里不再自带 vivo 版 KernelSU 管理器，两种外壳设置里的「切换到管理器」入口一并移除，静默安装那条路也删干净了。管理器本来就该是独立应用——内核按包名加签名认它，塞进检测工具里既占体积又模糊边界。这一版起 RootSentinel 只做一件事：检测。包体积因此明显变小。已装的管理器不受影响，照常从桌面打开。
+  The APK no longer carries the vivo KernelSU manager, the "Switch to manager" entry is gone from both shells' Settings, and the silent-install path went with it. A manager is its own app — the kernel recognizes it by package name and signature — and bundling one inside a detector only cost size and blurred what this app is for. From this release RootSentinel does one thing: detection. The package is noticeably smaller for it. An already-installed manager is untouched; open it from the launcher as before.
+- 导出报告的 sourceGroup 字段改为无条件写出（独立来源写空字符串）。以前独立来源的条目直接省略这个字段，拿导出 JSON 复核同源折减评分时分不清「独立来源」和「字段丢了」。现在每条证据都带 sourceGroup，折减口径可以从导出文件完整复算。
+  Exported reports now always write the sourceGroup field, with an empty string for independent sources. Those entries used to omit the field entirely, so auditing the same-source discount from an exported JSON couldn't tell "independent source" from "field went missing". Every evidence entry now carries sourceGroup, and the discounted score can be recomputed in full from the export.
+
 ## 2.23.1 — 2026-12-01
 
 **小修：maps 读第二遍对账，硬件证明开始查吊销。**

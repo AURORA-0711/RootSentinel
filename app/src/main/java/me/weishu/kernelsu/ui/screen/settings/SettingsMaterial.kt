@@ -450,15 +450,6 @@ fun SettingPagerMaterial(
                     },
                     {
                         SegmentedListItem(
-                            onClick = rsActions.onSwitchToManager,
-                            headlineContent = { Text("切换到管理器") },
-                            supportingContent = { Text("打开 vivo 版 KernelSU 管理器，未装时自动安装内置副本") },
-                            leadingContent = { Icon(Icons.Filled.AdminPanelSettings, "切换到管理器") },
-                            trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) }
-                        )
-                    },
-                    {
-                        SegmentedListItem(
                             onClick = rsActions.onResetIdentity,
                             headlineContent = { Text("重置设备身份") },
                             supportingContent = { Text(rsPrivacy.identitySummary + "；重置后以新身份登记，旧上报不再关联") },

@@ -108,7 +108,7 @@ else()
 endif()
 
 target_compile_definitions(rootsentinel PRIVATE
-        RS_VERSION="2.23.1"
+        RS_VERSION="2.24.0"
 )
 
 # 签名基线（v2.22.41 修复）：构建方通过 -DRS_SIGNER_SHA256=<64 位 hex>

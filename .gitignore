@@ -16,6 +16,3 @@ app/src/main/cpp/.cxx/
 *.kspass
 .native-build/
 
-# v2.22.80: bundled vivo KernelSU manager APK (user-supplied,
-# kept out of git; master copy in the build workspace)
-app/src/main/assets/manager/*.apk
